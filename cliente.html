@@ -28,6 +28,7 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--rose);ou
 header.h{background:radial-gradient(circle at 85% 0,var(--rose),transparent 60%),var(--berry);color:#fff;padding:22px 18px 26px}
 header.h .in{max-width:640px;margin:auto;display:flex;align-items:center;gap:12px}
 header.h h1{font-size:30px;flex:1}
+#logoSalao{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid #ffffff66;flex:none}
 .back{width:44px;height:44px;border-radius:50%;border:0;background:#ffffff22;color:#fff;font-size:22px;cursor:pointer;flex:none}
 .steps{max-width:640px;margin:14px auto 0;display:flex;gap:6px}.steps i{flex:1;height:5px;border-radius:9px;background:#ffffff33}.steps i.on{background:#fff}
 main{max-width:640px;margin:auto;padding:18px 16px 40px}
@@ -60,7 +61,7 @@ label.l{display:grid;gap:5px;font-size:14px;font-weight:500;margin-bottom:12px}
 @keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}
 footer{text-align:center;padding:0 16px 30px}footer a{color:var(--mute);font-size:13px}
 </style>
-<header class="h"><div class="in"><button class="back hide" id="voltar" aria-label="Voltar">‹</button><h1 id="nomeSalao">Carregando…</h1></div><div class="steps hide" id="steps"><i></i><i></i><i></i><i></i></div></header>
+<header class="h"><div class="in"><button class="back hide" id="voltar" aria-label="Voltar">‹</button><img id="logoSalao" class="hide" alt=""><h1 id="nomeSalao">Carregando…</h1></div><div class="steps hide" id="steps"><i></i><i></i><i></i><i></i></div></header>
 <main id="tela"><p class="muted">Carregando o salão…</p></main>
 <footer id="rod"></footer>
 <div id="toast" class="hide"></div>
@@ -127,7 +128,7 @@ function gravarPedido(p){
 const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let subs=[];
 async function conectar(){
-  subs.forEach(u=>u());subs=[];info=null;erro='';
+  subs.forEach(u=>u());subs=[];info=null;erro='';$('#logoSalao').classList.add('hide');
   if(!me.salao){tela='codigo';desenha();return}
   try{
     const v='10.12.2';
@@ -141,6 +142,7 @@ async function conectar(){
     me.uid=user.uid;guardar();
     fb=firebase.firestore(app).collection('saloes').doc(me.salao);
     subs.push(fb.collection('publico').doc('info').onSnapshot(d=>{if(d.exists){info=d.data();erro=''}else{info=null;erro='codigo'}desenha()},()=>{erro='rede';desenha()}));
+    subs.push(fb.collection('publico').doc('marca').onSnapshot(d=>{const f=d.exists?d.data().foto:'',im=$('#logoSalao');if(typeof f==='string'&&f.startsWith('data:image/')){im.src=f;im.classList.remove('hide')}else im.classList.add('hide')},()=>{}));
     subs.push(fb.collection('ocupados').where('data','>=',hoje()).onSnapshot(q=>{ocup=q.docs.map(d=>d.data());desenha()}));
     me.pedidos.forEach(id=>subs.push(fb.collection('pedidos').doc(id).onSnapshot(d=>{if(d.exists){peds[id]=d.data();desenha()}},()=>{})));
   }catch(e){erro='rede';desenha()}

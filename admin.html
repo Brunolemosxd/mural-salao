@@ -41,6 +41,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:500}
 .sal .t{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sal .t b{font-size:18px;flex:1}
 .pill{font-size:12px;font-weight:700;color:#fff;padding:3px 10px;border-radius:999px;background:var(--c)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.logo{width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--blush);border:1px solid var(--line);flex:none;display:grid;place-items:center;font-family:"Playfair Display",Georgia,serif;font-size:22px;color:var(--mute)}
 .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
 #login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--berry);color:#fff}
 #login form{width:min(380px,100%);display:grid;gap:12px;text-align:center}
@@ -74,6 +75,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:500}
   </main>
 </div>
 <div id="toast" class="hide"></div>
+<input type="file" id="fotoIn" accept="image/*" class="hide">
 
 <script>
 /* Mesma configuração do Firebase dos outros arquivos */
@@ -121,7 +123,7 @@ function desenha(){
   const L=lista.filter(s=>!q||slug(s.nome+' '+s.id+' '+s.email).replace(/-/g,' ').includes(q)).sort((a,b)=>(a.vence||'9').localeCompare(b.vence||'9'));
   $('#lista').innerHTML=L.map(s=>{const vencido=s.vence&&s.vence<h,cor=!s.ativo?'#8a6474':vencido?'#c2362f':'#2f8a5b';return`
     <div class="sal" style="--c:${cor}">
-      <div class="t"><b>${esc(s.nome)}</b><span class="pill">${!s.ativo?'Suspenso':vencido?'Vencido':'Ativo'}</span></div>
+      <div class="t">${s.foto?`<img class="logo" src="${esc(s.foto)}" alt="">`:`<span class="logo">${esc((s.nome||'?')[0])}</span>`}<b>${esc(s.nome)}</b><span class="pill">${!s.ativo?'Suspenso':vencido?'Vencido':'Ativo'}</span></div>
       <div class="small muted">Entra com o código <b>${esc(s.id)}</b>${s.contato?' · contato: '+esc(s.contato):''}</div>
       <label class="small">Pago até<input type="date" value="${esc(s.vence||'')}" data-vence="${esc(s.id)}"></label>
       <div class="row">
@@ -129,6 +131,8 @@ function desenha(){
         <button class="btn ghost" data-mes="${esc(s.id)}">+1 mês pago</button>
         <button class="btn ghost" data-lk="${esc(s.id)}">Copiar link da cliente</button>
         <button class="btn ghost" data-ns="${esc(s.id)}">Nova senha</button>
+        <button class="btn ghost" data-foto="${esc(s.id)}">${s.foto?'Trocar foto':'Colocar foto'}</button>
+        ${s.foto?`<button class="btn ghost" data-semfoto="${esc(s.id)}">Tirar foto</button>`:''}
       </div>
       <form class="row hide" data-nsf="${esc(s.id)}"><input type="text" minlength="6" required placeholder="Senha nova (mín. 6)" autocomplete="new-password" style="flex:1"><button class="btn">Salvar senha</button></form>
     </div>`}).join('')||'<p class="muted">Nenhum salão ainda. Crie o primeiro acima.</p>';
@@ -164,6 +168,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
     if(d.mes){const s=lista.find(x=>x.id===d.mes);const base=s.vence&&s.vence>hoje()?s.vence:hoje();const [y,m,dd]=base.split('-').map(Number);const n=new Date(y,m,dd);
       const nv=n.getFullYear()+'-'+pad2(n.getMonth()+1)+'-'+pad2(n.getDate());await db.collection('saloes').doc(d.mes).update({vence:nv,ativo:true});toast('Pago até '+br(nv))}
     if(d.lk!==undefined&&d.lk){await navigator.clipboard.writeText(linkCli(d.lk)).then(()=>toast('Link copiado'),()=>toast(linkCli(d.lk)))}
+    if(d.foto){fotoPara=d.foto;$('#fotoIn').value='';$('#fotoIn').click()}
+    if(d.semfoto){await gravaFoto(d.semfoto,'');toast('Foto removida')}
     if(d.ns){const f=document.querySelector(`[data-nsf="${CSS.escape(d.ns)}"]`);f.classList.toggle('hide');if(!f.classList.contains('hide'))f.querySelector('input').focus()}
   }catch(err){toast('Não foi possível: '+(err.code||'erro'))}
 });
@@ -183,6 +189,20 @@ document.addEventListener('submit',async e=>{const id=e.target.dataset&&e.target
   }catch(err){toast(err.code==='auth/weak-password'?'Senha fraca: use 6 ou mais caracteres':'Não foi possível trocar: '+(err.code||'erro'))}
   bt.disabled=false;bt.textContent='Salvar senha';
 });
+// Foto/logo do salão: reduz no próprio celular (até 480 px) e grava no Firestore, sem precisar do Storage
+let fotoPara='';
+function reduzFoto(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const M=480,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85))};
+  im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+async function gravaFoto(id,foto){
+  const ref=db.collection('saloes').doc(id);
+  await ref.update({foto:foto||firebase.firestore.FieldValue.delete()});
+  if(foto)await ref.collection('publico').doc('marca').set({foto});else await ref.collection('publico').doc('marca').delete();
+}
+$('#fotoIn').addEventListener('change',async e=>{const f=e.target.files[0],id=fotoPara;if(!f||!id)return;
+  try{toast('Enviando foto…');const foto=await reduzFoto(f);await gravaFoto(id,foto);toast('Foto do salão salva')}
+  catch(err){toast('Não foi possível usar essa foto: '+(err&&err.code||'tente outra imagem'))}});
 document.addEventListener('change',async e=>{const id=e.target.dataset.vence;if(!id)return;try{await db.collection('saloes').doc(id).update({vence:e.target.value});toast('Vencimento salvo')}catch(err){toast('Não foi possível salvar')}});
 iniciar().catch(()=>toast('Não foi possível carregar o Firebase'));
 }

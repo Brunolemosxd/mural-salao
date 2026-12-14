@@ -38,10 +38,14 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center}
 .pad button{height:60px;border-radius:50%;border:0;background:#ffffff22;color:#fff;font-size:22px;font-weight:700;cursor:pointer}
 #loginMsg{min-height:24px;margin-top:10px;color:#ffd1e0}
+#loginLogo{width:112px;height:112px;border-radius:50%;object-fit:cover;background:#fff;border:3px solid #ffffff66;box-shadow:0 6px 24px #0004}
+header.top .in:has(#hLogo:not(.hide)) h1{font-size:21px;line-height:1.05}
+#hLogo{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid #ffffff66;flex:none}
 </style>
 <section id="login">
   <div class="box">
-    <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="37" fill="#ffffff22"/><path d="M26 22c6 10 6 22 0 32M50 22c-6 10-6 22 0 32" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="38" cy="30" r="5" fill="#fff"/><path d="M30 48q8 8 16 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+    <img id="loginLogo" class="hide" alt="">
+    <svg id="loginIc" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="37" fill="#ffffff22"/><path d="M26 22c6 10 6 22 0 32M50 22c-6 10-6 22 0 32" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="38" cy="30" r="5" fill="#fff"/><path d="M30 48q8 8 16 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
     <h1 id="loginNome">Mural do Salão</h1>
     <div>Quem está entrando?</div>
     <div class="who" id="who"></div>
@@ -107,6 +111,7 @@ nav.bot .lb{transition:transform .25s}nav.bot button.on .lb{transform:translateY
 </style>
 <div id="app" class="hide">
   <header class="top"><div class="in">
+    <img id="hLogo" class="hide" alt="">
     <h1 id="hNome">Mural do Salão</h1>
     <span class="sync" id="sync">Neste aparelho</span>
     <button class="me" id="meBtn" title="Sair"><span class="av" id="meAv"></span><span id="meNome"></span></button>
@@ -312,6 +317,10 @@ function del(col,id){
 function saveConfig(){ if(fb){fb.collection('meta').doc('config').set(S.config);publicar()} persist(); render(); }
 const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let auth=null,salaoAtivo=true,contaEmail='';
+// foto/logo do salão: o dono coloca pelo painel (admin.html); fica guardada no aparelho para a tela do PIN
+let LOGO='';try{LOGO=localStorage.getItem('salaoMural_logo')||''}catch(e){}
+function aplicaLogo(){[['#loginLogo','#loginIc'],['#hLogo',null]].forEach(([i,ic])=>{const im=$(i);if(!im)return;if(LOGO){if(im.getAttribute('src')!==LOGO)im.src=LOGO;im.classList.remove('hide')}else im.classList.add('hide');if(ic)$(ic).classList.toggle('hide',!!LOGO)})}
+function setLogo(v){v=typeof v==='string'&&v.startsWith('data:image/')?v:'';if(v===LOGO)return;LOGO=v;try{v?localStorage.setItem('salaoMural_logo',v):localStorage.removeItem('salaoMural_logo')}catch(e){}aplicaLogo()}
 async function conectar(){
   let cfg=FIREBASE_CONFIG;
   try{const o=JSON.parse(localStorage.getItem('salaoMural_fb')||'null');if(o&&o.apiKey)cfg=o}catch(e){}
@@ -336,7 +345,7 @@ async function conectar(){
     COLS.forEach(c=>S[c]=[]);
     S.config={nome:'Salão',pinGerente:'1234',abre:8,fecha:20,aceitaPedidos:true,dias:[1,2,3,4,5,6],whats:''};
     let temMeta=false;const pronto=new Set();
-    fb.onSnapshot(d=>{const x=d.exists?d.data():{};salaoAtivo=x.ativo===true;if(!temMeta&&x.nome)S.config.nome=x.nome;render()},()=>{});
+    fb.onSnapshot(d=>{const x=d.exists?d.data():{};salaoAtivo=x.ativo===true;setLogo(x.foto||'');if(!temMeta&&x.nome)S.config.nome=x.nome;render()},()=>{});
     fb.collection('meta').doc('config').onSnapshot(d=>{if(d.exists){temMeta=true;S.config=Object.assign(S.config,d.data(),{exemplo:false})}pronto.add('meta');render()});
     COLS.forEach(c=>fb.collection(c).onSnapshot(q=>{S[c]=q.docs.map(d=>d.data());
       if(!pronto.has(c)){pronto.add(c);if(pronto.size===COLS.length+1&&salaoAtivo){S.ags.filter(a=>a.data>=hoje()).forEach(a=>espelho(a));publicar()}}
@@ -392,6 +401,7 @@ const IC={pedidos:'<path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z" fill="none
 let tab=['mural','agenda','pedidos','clientes','servicos','painel'].includes(location.hash.slice(1))?location.hash.slice(1):'mural';
 let dia=hoje(),fProf='todas',sub='resumo',per='mes',busca='',corSel=0,tipoSel='Recado';
 function render(){
+  aplicaLogo();
   if(!ME){$('#login').classList.remove('hide');$('#app').classList.add('hide');renderLogin();return}
   $('#login').classList.add('hide');$('#app').classList.remove('hide');
   $('#hNome').textContent=S.config.nome;$('#susp').classList.toggle('hide',!fb||salaoAtivo);
@@ -857,7 +867,7 @@ $('#view').addEventListener('click',e=>{
   else if(b=c('[data-goto]')){tab=b.dataset.goto;try{history.replaceState(null,'','#'+tab)}catch(err){}render();scrollTo(0,0)}
   else if(b=c('[data-d]')){b.classList.toggle('on')}
   else if(c('#kCopy')){navigator.clipboard.writeText(linkCliente()).then(()=>toast('Link copiado'),()=>toast('Não foi possível copiar'))}
-  else if(c('#sairConta')){confirma('Sair da conta do salão neste aparelho? Vai precisar do e-mail e da senha para entrar de novo.',async()=>{try{await auth.signOut()}catch(err){}try{localStorage.removeItem(SKEY)}catch(err){}location.reload()})}
+  else if(c('#sairConta')){confirma('Sair da conta do salão neste aparelho? Vai precisar do e-mail e da senha para entrar de novo.',async()=>{try{await auth.signOut()}catch(err){}try{localStorage.removeItem(SKEY);localStorage.removeItem('salaoMural_logo')}catch(err){}location.reload()})}
   else if(c('#fbSave')){const v=$('#fbCfg').value.trim();try{if(v){const o=JSON.parse(v);if(!o.apiKey)throw 0;localStorage.setItem('salaoMural_fb',v)}else localStorage.removeItem('salaoMural_fb');toast(v?'Conectando…':'Desligado');if(v)conectar().then(render)}catch(err){toast('Configuração inválida')}}
   else if(c('#fbUp')){COLS.forEach(col=>(JSON.parse(localStorage.getItem(KEY)||'{}')[col]||[]).forEach(o=>save(col,o)));saveConfig();toast('Dados enviados para a nuvem')}
   else if(c('#bkCopy')){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Backup copiado'),()=>toast('Não foi possível copiar'))}
