@@ -54,8 +54,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 <section id="nuvem" class="hide">
   <form class="box" id="fNv">
     <h1>Entrar no salão</h1>
-    <p>Use o e-mail e a senha que você recebeu. É só uma vez em cada aparelho.</p>
-    <input id="nvE" type="email" autocomplete="username" placeholder="E-mail do salão" required>
+    <p>Digite o código do salão e a senha. É só uma vez em cada aparelho; depois a equipe entra só com o PIN.</p>
+    <input id="nvE" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Código do salão (ex.: studio-bella)" required>
     <input id="nvS" type="password" autocomplete="current-password" placeholder="Senha" required minlength="6">
     <button class="btn" style="width:100%;background:#fff;color:#7a1f4a">Entrar</button>
     <button type="button" id="nvEsq" class="lnk">Esqueci a senha</button>
@@ -329,7 +329,7 @@ async function conectar(){
     nuvem(false);contaEmail=user.email||'';
     const db=firebase.firestore(app);
     const m=await db.collection('membros').doc(user.uid).get();
-    if(!m.exists||!m.data().salaoId){nuvem(true,'Esta conta não está ligada a nenhum salão. Fale com o suporte.');await auth.signOut();return}
+    if(!m.exists||!m.data().salaoId){nuvem(true,'A senha do salão foi trocada ou o acesso foi removido. Entre com a senha nova.');await auth.signOut();return}
     SID=m.data().salaoId;
     fb=db.collection('saloes').doc(SID);
     // começa do zero: nada do aparelho mistura com a nuvem
@@ -348,10 +348,19 @@ function nuvem(mostrar,msg){
   $('#nuvem').classList.toggle('hide',!mostrar);$('#nvMsg').textContent=msg||'';
 }
 $('#fNv').addEventListener('submit',async e=>{e.preventDefault();if(!auth)return;$('#nvMsg').textContent='Entrando…';
-  try{await auth.signInWithEmailAndPassword($('#nvE').value.trim(),$('#nvS').value);ME=null;try{localStorage.removeItem(SKEY)}catch(err){}conectar()}
-  catch(err){$('#nvMsg').textContent=/password|credential|user-not-found/i.test(err.code||'')?'E-mail ou senha errados.':(err.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Não foi possível entrar. Confira a internet.')}});
-$('#nvEsq').addEventListener('click',async()=>{const em=$('#nvE').value.trim();if(!em){$('#nvMsg').textContent='Digite o e-mail do salão primeiro.';return}
-  try{await auth.sendPasswordResetEmail(em);$('#nvMsg').textContent='Enviamos um e-mail para trocar a senha.'}catch(err){$('#nvMsg').textContent='Não foi possível enviar. Confira o e-mail.'}});
+  try{const em=await emailDoCodigo($('#nvE').value);try{localStorage.setItem('salaoMural_cod',$('#nvE').value.trim())}catch(err){}
+    await auth.signInWithEmailAndPassword(em,$('#nvS').value);ME=null;try{localStorage.removeItem(SKEY)}catch(err){}conectar()}
+  catch(err){$('#nvMsg').textContent=/password|credential|user-not-found|invalid-email/i.test(err.code||'')?'Código ou senha errados.':(err.code==='auth/too-many-requests'?'Muitas tentativas. Espere alguns minutos.':'Não foi possível entrar. Confira a internet.')}});
+$('#nvEsq').addEventListener('click',()=>{$('#nvMsg').textContent='Peça uma senha nova para o suporte do app. Ele troca na hora.'});
+// código do salão -> e-mail interno da conta (a dona nunca precisa saber)
+const slugC=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9@._-]+/g,'-').replace(/^-|-$/g,'');
+async function emailDoCodigo(v){
+  v=String(v||'').trim();if(v.includes('@'))return v;
+  const cod=slugC(v);
+  try{const d=await firebase.firestore().collection('saloes').doc(cod).collection('publico').doc('login').get();if(d.exists&&d.data().email)return d.data().email}catch(err){}
+  return cod+'@mural-salao.app';
+}
+try{const c=localStorage.getItem('salaoMural_cod');if(c)$('#nvE').value=c}catch(err){}
 
 /* ---------- sessão ---------- */
 let ME=null; try{ME=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
