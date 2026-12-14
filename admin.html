@@ -98,7 +98,7 @@ const br=s=>s?s.split('-').reverse().join('/'):'—';
 let tt;const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>e.classList.add('hide'),2400)};
 const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 const slug=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
-const linkCli=c=>new URL('cliente.html?s='+encodeURIComponent(c),location.href).href;
+const linkCli=c=>(location.hostname.endsWith('.web.app')||location.hostname.endsWith('.firebaseapp.com')?location.origin+'/'+encodeURIComponent(c):new URL('cliente.html?s='+encodeURIComponent(c),location.href).href);
 let auth,db,lista=[],busca='';
 
 async function iniciar(){

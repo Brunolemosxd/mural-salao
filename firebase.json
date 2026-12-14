@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": ["firebase.json", ".firebaserc", "firestore.rules", "README.md", "**/.*", "**/node_modules/**"],
+    "cleanUrls": true,
+    "rewrites": [
+      { "source": "/equipe", "destination": "/index.html" },
+      { "source": "/admin", "destination": "/admin.html" },
+      { "source": "**", "destination": "/cliente.html" }
+    ]
+  }
+}

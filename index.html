@@ -642,7 +642,7 @@ document.addEventListener('click',e=>{if(lpFired){lpFired=false;e.stopPropagatio
 document.addEventListener('contextmenu',e=>{if(e.target.closest('[data-ag]'))e.preventDefault()});
 
 /* ---------- PEDIDOS DO APP DA CLIENTE ---------- */
-const linkCliente=()=>{try{return new URL('cliente.html?s='+encodeURIComponent(SID),location.href).href}catch(e){return'cliente.html?s='+SID}};
+const linkCliente=()=>{try{return (location.hostname.endsWith('.web.app')||location.hostname.endsWith('.firebaseapp.com')?location.origin+'/'+encodeURIComponent(SID):new URL('cliente.html?s='+encodeURIComponent(SID),location.href).href)}catch(e){return'cliente.html?s='+SID}};
 const ocupado=(profId,data,hora,dur,ign)=>S.ags.find(x=>x.id!==ign&&x.profId===profId&&x.data===data&&!['cancelado','faltou'].includes(x.status)&&toMin(x.hora)<toMin(hora)+(+dur||30)&&toMin(hora)<toMin(x.hora)+(+x.dur||30));
 const PST={pendente:['Aguardando','var(--gold)'],aceito:['Aceito','#2f8a5b'],recusado:['Recusado','var(--bad)'],sugerido:['Sugestão enviada','#9b6fe0'],cancelado:['Cancelado pela cliente','var(--mute)'],cancelado_salao:['Cancelado pelo salão','var(--bad)']};
 function vPedidos(){

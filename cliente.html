@@ -103,7 +103,10 @@ const ST={pendente:['Aguardando o salão','#b07d3c'],aceito:['Confirmado','#2f8a
 let me={nome:'',tel:'',pedidos:[],salao:''};
 try{Object.assign(me,JSON.parse(localStorage.getItem(CKEY))||{})}catch(e){}
 const guardar=()=>{try{localStorage.setItem(CKEY,JSON.stringify(me))}catch(e){}};
-let qs='';try{qs=new URLSearchParams(location.search).get('s')||''}catch(e){}
+let qs='';try{qs=new URLSearchParams(location.search).get('s')||'';
+  // link curto: mural-salao.web.app/codigo-do-salao
+  const seg=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||'');
+  if(!qs&&seg&&!/\.html?$/i.test(seg)&&!['mural-salao','equipe','admin'].includes(seg))qs=seg.toLowerCase()}catch(e){}
 if(qs&&qs!==me.salao){me.salao=qs;guardar()}
 
 /* ---------- dados do salão ---------- */
